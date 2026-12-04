@@ -226,6 +226,11 @@ class DeDRM(FileTypePlugin):
             updater.background_check(PLUGIN_VERSION_TUPLE)
         except Exception:
             traceback.print_exc()
+            try:
+                with open(os.path.join(config_dir, "plugins", "dedrm_updater.log"), "a") as f:
+                    f.write("Could not start the update check:\n" + traceback.format_exc() + "\n")
+            except Exception:
+                pass
 
     def postProcessEPUB(self, path_to_ebook, path_to_original_ebook = None):
         # This is called after the DRM is removed (or if no DRM was present)

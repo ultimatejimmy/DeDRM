@@ -228,13 +228,14 @@ def interactive_update(parent, current_version, silent_if_current=False):
     try:
         info = busy(check_for_update, current_version)
     except Exception as e:
-        traceback.print_exc()
+        _log_exc("update check failed:")
         if not silent_if_current:
             error_dialog(parent, "Update check failed", "Could not check for updates. Are you online?",
                          det_msg=str(e), show=True)
         return False
 
     if info is None:
+        _log("no update available")
         if not silent_if_current:
             info_dialog(parent, "No update available",
                         "You already have the latest version ({0}).".format(current_str), show=True)
@@ -249,7 +250,7 @@ def interactive_update(parent, current_version, silent_if_current=False):
         path = busy(download_plugin, info)
         busy(install_plugin, path)
     except Exception as e:
-        traceback.print_exc()
+        _log_exc("update install failed:")
         error_dialog(parent, "Update failed",
                      "The update could not be installed. You can download it manually from {0}".format(RELEASES_URL),
                      det_msg=str(e), show=True)
@@ -278,9 +279,43 @@ def interactive_update(parent, current_version, silent_if_current=False):
 _notifier = None   # keeps the Qt object alive
 
 
+def log_path():
+    try:
+        from calibre.utils.config import config_dir
+        return os.path.join(config_dir, "plugins", "dedrm_updater.log")
+    except Exception:
+        return None
+
+
 def _log(msg):
-    # Shows up in calibre's debug output (calibre-debug -g, or "Restart in debug mode").
-    print("DeDRM updater: " + msg)
+    # Goes to calibre's debug output and to <calibre config>/plugins/dedrm_updater.log
+    line = "{0}  {1}".format(time.strftime("%Y-%m-%d %H:%M:%S"), msg)
+    print("DeDRM updater: " + line)
+    path = log_path()
+    if not path:
+        return
+    try:
+        old = ""
+        if os.path.exists(path) and os.path.getsize(path) < 20000:
+            with io.open(path, "r", encoding="utf-8", errors="replace") as f:
+                old = f.read()
+        with io.open(path, "w", encoding="utf-8") as f:
+            f.write(old + line + "\n")
+    except Exception:
+        pass
+
+
+def _log_exc(msg):
+    _log(msg + "\n" + traceback.format_exc())
+
+
+def read_log():
+    path = log_path()
+    try:
+        with io.open(path, "r", encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except Exception:
+        return "(no log yet)"
 
 
 def _make_notifier_class():
@@ -313,7 +348,7 @@ def _make_notifier_class():
                     pass
                 interactive_update(gui, self.current_version, silent_if_current=True)
             except Exception:
-                traceback.print_exc()
+                _log_exc("showing the notification failed:")
 
     return Notifier
 
@@ -360,6 +395,7 @@ def background_check(current_version):
     """
     def run():
         try:
+            _log("start-up check, installed version {0}".format(version_string(current_version)))
             cfg = _state()
             if not cfg["auto_check"]:
                 _log("automatic checks are disabled")
@@ -379,8 +415,7 @@ def background_check(current_version):
                 _log("already notified about {0}".format(latest))
         except Exception:
             # Offline, rate limited, etc. Try again next start.
-            _log("update check failed:")
-            traceback.print_exc()
+            _log_exc("update check failed:")
 
     try:
         t = threading.Thread(target=run, name="DeDRM-update-check")
