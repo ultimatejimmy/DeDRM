@@ -2,6 +2,10 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.5.6:
+
+- Test release to verify the update notification on Qt6. No functional changes.
+
 ## Release 26.12.5.5:
 
 - Fix the update check/install failing on current calibre (Qt6) with `type object 'Qt' has no attribute 'WaitCursor'`. This broke both the "Check for updates" button and the start-up notification (which swallowed the error).
