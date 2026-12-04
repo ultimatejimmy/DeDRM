@@ -2,6 +2,10 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.5.8:
+
+- Test release to verify the update notification. No functional changes.
+
 ## Release 26.12.5.7:
 
 - The update check now runs on every calibre start with no caching (the 15 minute cache from 26.12.5.3 still hid releases published shortly after a check).
