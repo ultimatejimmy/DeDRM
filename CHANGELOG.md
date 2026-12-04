@@ -2,6 +2,10 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.5.4:
+
+- Test release to verify the in-calibre update notification. No functional changes.
+
 ## Release 26.12.5.3:
 
 - The update check now runs on every calibre start (at most every 15 minutes) instead of once a day. Previously a "no update" result was remembered for 24 hours, so a release published shortly after a check was missed.
