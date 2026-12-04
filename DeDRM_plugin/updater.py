@@ -213,8 +213,13 @@ def interactive_update(parent, current_version, silent_if_current=False):
 
     current_str = version_string(current_version)
 
+    try:
+        wait_cursor = Qt.CursorShape.WaitCursor    # Qt6 / PyQt6
+    except AttributeError:
+        wait_cursor = Qt.WaitCursor                # PyQt5
+
     def busy(func, *args):
-        QApplication.setOverrideCursor(Qt.WaitCursor)
+        QApplication.setOverrideCursor(wait_cursor)
         try:
             return func(*args)
         finally:
