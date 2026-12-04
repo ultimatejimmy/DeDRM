@@ -195,6 +195,9 @@ class ConfigWidget(QWidget):
         self.update_button.setToolTip(_("Looks for a newer release on GitHub. Nothing is installed without asking you."))
         self.update_button.clicked.connect(self.check_updates)
         update_buttons.addWidget(self.update_button)
+        self.update_log_button = QtGui.QPushButton(_("Show update log"), self)
+        self.update_log_button.clicked.connect(self.show_update_log)
+        update_buttons.addWidget(self.update_log_button)
         update_buttons.addStretch(1)
 
         self.chkAutoUpdate = QtGui.QCheckBox(_("Check for updates automatically (when calibre starts)"))
@@ -209,6 +212,10 @@ class ConfigWidget(QWidget):
 
     def plugin_version_tuple(self):
         return updater.parse_version(PLUGIN_VERSION)
+
+    def show_update_log(self):
+        info_dialog(self, _("Update log"), _("What the update check did at the last calibre start-ups. Log file: {0}").format(updater.log_path()),
+                    det_msg=updater.read_log(), show=True)
 
     def check_updates(self):
         self.update_button.setEnabled(False)

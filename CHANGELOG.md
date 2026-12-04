@@ -2,6 +2,11 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.5.7:
+
+- The update check now runs on every calibre start with no caching (the 15 minute cache from 26.12.5.3 still hid releases published shortly after a check).
+- The update check now keeps a log (`plugins/dedrm_updater.log` in the calibre config folder), viewable with the new "Show update log" button in the plugin settings, to diagnose start-up notification problems.
+
 ## Release 26.12.5.6:
 
 - Test release to verify the update notification on Qt6. No functional changes.
