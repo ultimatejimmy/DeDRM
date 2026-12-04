@@ -2,6 +2,13 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.4 (2026-12-04):
+
+- The plugin now uses date-based versioning (`YY.M.D`). This release is 26.12.4.
+- Fix compatibility with calibre 9.20 and newer, whose bundled `Crypto` package no longer provides `Crypto.Util.py3compat` (`ModuleNotFoundError`, broke Kindle key import and KFX handling). `ion.py` now has its own `bchr()` (see noDRM/DeDRM_tools#1081).
+- Add a built-in updater. calibre's own plugin updater only works for plugins in its central index, so the plugin now checks the GitHub releases of this repository. Use "Check for updates" in the plugin settings, or let it check once a day at calibre start-up (can be disabled). Updates are only installed after confirmation, and the download is verified against GitHub's published SHA-256 digest.
+- Releases are now built and published by tagging `vYY.M.D`.
+
 ## Fixes in v10.0.0 (2021-11-17):
 
 - CI testing / linting removed as that always failed anyways. The CI now "just" packages the plugin.
