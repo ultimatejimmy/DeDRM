@@ -2,6 +2,10 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.5.1:
+
+- When the automatic update check finds a newer release, calibre now shows a notification at start-up (a status bar message plus a prompt offering to install it). It asks only once per new version; the "Check for updates" button in the plugin settings always works.
+
 ## Release 26.12.5:
 
 - Releases now also include `DeDRM_plugin.zip` as a separate download, which can be loaded into calibre directly without unzipping the bundle first. The updater uses it when available.

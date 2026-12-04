@@ -69,6 +69,7 @@ def _state():
     cfg.defaults["auto_check"] = True
     cfg.defaults["last_check"] = 0
     cfg.defaults["latest"] = ""
+    cfg.defaults["notified"] = ""
     return cfg
 
 
@@ -198,24 +199,152 @@ def install_plugin(zip_path):
     return add_plugin(zip_path)
 
 
-# --- Background check (called when calibre starts) --------------------------------
+# --- Interactive update (runs in the GUI thread) ---------------------------------
+
+def interactive_update(parent, current_version, silent_if_current=False):
+    """
+    Check, ask, download, install - with calibre dialogs. Must be called from the GUI thread.
+    """
+    from calibre.gui2 import error_dialog, question_dialog, info_dialog
+    try:
+        from qt.core import QApplication, Qt
+    except ImportError:
+        from PyQt5.Qt import QApplication, Qt
+
+    current_str = version_string(current_version)
+
+    def busy(func, *args):
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            return func(*args)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    try:
+        info = busy(check_for_update, current_version)
+    except Exception as e:
+        traceback.print_exc()
+        if not silent_if_current:
+            error_dialog(parent, "Update check failed", "Could not check for updates. Are you online?",
+                         det_msg=str(e), show=True)
+        return False
+
+    if info is None:
+        if not silent_if_current:
+            info_dialog(parent, "No update available",
+                        "You already have the latest version ({0}).".format(current_str), show=True)
+        return False
+
+    msg = ("Version {0} is available (you have {1}).\n\n"
+           "Install it now? calibre must be restarted afterwards.").format(version_string(info["version"]), current_str)
+    if not question_dialog(parent, "DeDRM update available", msg, det_msg=info["notes"]):
+        return False
+
+    try:
+        path = busy(download_plugin, info)
+        busy(install_plugin, path)
+    except Exception as e:
+        traceback.print_exc()
+        error_dialog(parent, "Update failed",
+                     "The update could not be installed. You can download it manually from {0}".format(RELEASES_URL),
+                     det_msg=str(e), show=True)
+        return False
+    info_dialog(parent, "Update installed",
+                "DeDRM {0} was installed. Please restart calibre to start using it.".format(
+                    version_string(info["version"])), show=True)
+    return True
+
+
+# --- Start-up check and notification ----------------------------------------------
+
+_notifier = None   # keeps the Qt object alive
+
+
+def _make_notifier_class():
+    try:
+        from qt.core import QObject, pyqtSignal, pyqtSlot, QTimer
+    except ImportError:
+        from PyQt5.Qt import QObject, pyqtSignal, pyqtSlot, QTimer
+
+    class Notifier(QObject):
+        fire = pyqtSignal(str)
+
+        def __init__(self, current_version):
+            QObject.__init__(self)
+            self.current_version = current_version
+            self.fire.connect(self.show)
+
+        @pyqtSlot(str)
+        def show(self, latest):
+            # Runs in the GUI thread.
+            try:
+                from calibre.gui2.ui import get_gui
+                gui = get_gui()
+                if gui is None or not gui.isVisible():
+                    QTimer.singleShot(3000, lambda: self.show(latest))
+                    return
+                _state()["notified"] = latest    # ask only once per new version
+                try:
+                    gui.status_bar.show_message("DeDRM {0} is available.".format(latest), 15000)
+                except Exception:
+                    pass
+                interactive_update(gui, self.current_version, silent_if_current=True)
+            except Exception:
+                traceback.print_exc()
+
+    return Notifier
+
+
+def _wait_for_gui(timeout=600):
+    """Waits (in the background thread) until calibre's main window exists. Returns the QApplication or None."""
+    try:
+        from qt.core import QApplication
+    except ImportError:
+        from PyQt5.Qt import QApplication
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        app = QApplication.instance()
+        if app is not None:
+            try:
+                from calibre.gui2.ui import get_gui
+                if get_gui() is not None:
+                    return app
+            except Exception:
+                pass
+        time.sleep(2)
+    return None
+
+
+def _notify_gui(current_version, latest):
+    global _notifier
+    app = _wait_for_gui()
+    if app is None:     # not the calibre GUI (command line, worker process, ...)
+        return
+    time.sleep(5)       # let the main window finish appearing
+    _notifier = _make_notifier_class()(current_version)
+    # Created in this thread; hand it to the GUI thread so its slot runs there.
+    _notifier.moveToThread(app.thread())
+    _notifier.fire.emit(latest)
+
 
 def background_check(current_version):
     """
-    Starts a daemon thread that checks at most once per CHECK_INTERVAL and stores the
-    result, so the config dialog can show a notice. Never raises, never blocks, never
-    shows UI.
+    Starts a daemon thread that checks at most once per CHECK_INTERVAL, stores the result,
+    and - if a newer version than the one we already told the user about exists - shows a
+    notification once the calibre window is up. Never raises and never blocks start-up.
     """
     def run():
         try:
             cfg = _state()
             if not cfg["auto_check"]:
                 return
-            if time.time() - cfg["last_check"] < CHECK_INTERVAL:
-                return
-            info = check_for_update(current_version)
-            cfg["last_check"] = time.time()
-            cfg["latest"] = version_string(info["version"]) if info else ""
+            if time.time() - cfg["last_check"] >= CHECK_INTERVAL:
+                info = check_for_update(current_version)
+                cfg["last_check"] = time.time()
+                cfg["latest"] = version_string(info["version"]) if info else ""
+            latest = pending_update(current_version)
+            if latest and cfg["notified"] != latest:
+                _notify_gui(current_version, latest)
         except Exception:
             # Offline, rate limited, etc. Try again next start.
             pass
