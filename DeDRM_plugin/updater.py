@@ -122,12 +122,19 @@ def check_for_update(current_version):
         raise UpdateError("Unrecognised release tag: " + repr(tag))
     if latest <= tuple(current_version):
         return None
+    # Prefer the plain plugin zip; fall back to the bundle that contains it.
     asset = None
-    for a in release.get("assets", []):
-        name = a.get("name", "")
-        if name.startswith(OUTER_ZIP_PREFIX) and name.endswith(".zip"):
+    assets = release.get("assets", [])
+    for a in assets:
+        if a.get("name") == INNER_ZIP:
             asset = a
             break
+    if asset is None:
+        for a in assets:
+            name = a.get("name", "")
+            if name.startswith(OUTER_ZIP_PREFIX) and name.endswith(".zip"):
+                asset = a
+                break
     if asset is None:
         raise UpdateError("Release {0} has no plugin download attached".format(tag))
     digest = asset.get("digest") or ""
@@ -158,9 +165,12 @@ def download_plugin(info, dest_dir=None):
         outer = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipfile:
         raise UpdateError("Downloaded file is not a valid zip archive")
-    if INNER_ZIP not in outer.namelist():
+    if "__init__.py" in outer.namelist():
+        inner = data    # the plain plugin zip
+    elif INNER_ZIP in outer.namelist():
+        inner = outer.read(INNER_ZIP)    # the release bundle
+    else:
         raise UpdateError("Release archive does not contain " + INNER_ZIP)
-    inner = outer.read(INNER_ZIP)
     try:
         zf = zipfile.ZipFile(io.BytesIO(inner))
         if "__init__.py" not in zf.namelist() or "plugin-import-name-dedrm.txt" not in zf.namelist():

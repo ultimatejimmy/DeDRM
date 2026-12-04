@@ -87,6 +87,9 @@ def make_release(version):
         release_name = 'DeDRM_tools_{}'.format(version)
     else:
         release_name = 'DeDRM_tools'
+    # Also keep a copy of the plain plugin zip, so it can be attached to releases and
+    # loaded into calibre directly (the bundle above has to be unzipped first).
+    shutil.copy(os.path.join(RELEASE_DIR, DEDRM_SRC_DIR + '.zip'), DEDRM_SRC_DIR + '.zip')
     result = shutil.make_archive(release_name, 'zip', RELEASE_DIR)
     try:
         shutil.rmtree(RELEASE_DIR)
