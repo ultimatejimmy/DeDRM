@@ -211,46 +211,11 @@ class ConfigWidget(QWidget):
         return updater.parse_version(PLUGIN_VERSION)
 
     def check_updates(self):
-        from PyQt5.Qt import QApplication
         self.update_button.setEnabled(False)
-        QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            try:
-                info = updater.check_for_update(self.plugin_version_tuple())
-            finally:
-                QApplication.restoreOverrideCursor()
-        except Exception as e:
-            traceback.print_exc()
+            updater.interactive_update(self, self.plugin_version_tuple())
+        finally:
             self.update_button.setEnabled(True)
-            return error_dialog(self, _("Update check failed"),
-                                _("Could not check for updates. Are you online?"),
-                                det_msg=str(e), show=True)
-
-        self.update_button.setEnabled(True)
-        if info is None:
-            return info_dialog(self, _("No update available"),
-                               _("You already have the latest version ({0}).").format(PLUGIN_VERSION), show=True)
-
-        msg = _("Version {0} is available (you have {1}).\n\nInstall it now? calibre must be restarted afterwards.").format(
-            updater.version_string(info["version"]), PLUGIN_VERSION)
-        if not question_dialog(self, _("Update available"), msg, det_msg=info["notes"]):
-            return
-
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            try:
-                path = updater.download_plugin(info)
-                updater.install_plugin(path)
-            finally:
-                QApplication.restoreOverrideCursor()
-        except Exception as e:
-            traceback.print_exc()
-            return error_dialog(self, _("Update failed"),
-                                _("The update could not be installed. You can download it manually from {0}").format(updater.RELEASES_URL),
-                                det_msg=str(e), show=True)
-        info_dialog(self, _("Update installed"),
-                    _("DeDRM {0} was installed. Please restart calibre to start using it.").format(
-                        updater.version_string(info["version"])), show=True)
 
     def kindle_serials(self):
         d = ManageKeysDialog(self,"EInk Kindle Serial Number",self.tempdedrmprefs['serials'], AddSerialDialog)
