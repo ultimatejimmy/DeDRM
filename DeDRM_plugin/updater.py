@@ -32,7 +32,6 @@ except Exception:
 REPO = "ultimatejimmy/DeDRM"
 API_URL = "https://api.github.com/repos/{0}/releases/latest".format(REPO)
 RELEASES_URL = "https://github.com/{0}/releases".format(REPO)
-CHECK_INTERVAL = 15 * 60        # minimum seconds between automatic checks (don't hammer GitHub on rapid restarts)
 TIMEOUT = 20                    # seconds
 MAX_DOWNLOAD = 50 * 1024 * 1024
 ALLOWED_HOSTS = ("https://github.com/", "https://api.github.com/",
@@ -389,7 +388,7 @@ def _notify_gui(current_version, latest):
 
 def background_check(current_version):
     """
-    Starts a daemon thread that checks (at most every CHECK_INTERVAL), stores the result,
+    Starts a daemon thread that checks on every start, stores the result,
     and - if a newer version than the one we already told the user about exists - shows a
     notification once the calibre window is up. Never raises and never blocks start-up.
     """
@@ -400,13 +399,12 @@ def background_check(current_version):
             if not cfg["auto_check"]:
                 _log("automatic checks are disabled")
                 return
-            if time.time() - cfg["last_check"] >= CHECK_INTERVAL:
-                info = check_for_update(current_version)
-                cfg["last_check"] = time.time()
-                cfg["latest"] = version_string(info["version"]) if info else ""
-                _log("checked GitHub, newer version: {0}".format(cfg["latest"] or "none"))
-            else:
-                _log("checked recently, using stored result ({0})".format(cfg["latest"] or "up to date"))
+            # Always ask GitHub (one small request per start). Caching a "no update" answer
+            # made releases published soon after a check invisible on the next start.
+            info = check_for_update(current_version)
+            cfg["last_check"] = time.time()
+            cfg["latest"] = version_string(info["version"]) if info else ""
+            _log("checked GitHub, newer version: {0}".format(cfg["latest"] or "none"))
             latest = pending_update(current_version)
             if latest and cfg["notified"] != latest:
                 _log("waiting for the calibre window to show the notification for {0}".format(latest))
