@@ -249,9 +249,22 @@ def interactive_update(parent, current_version, silent_if_current=False):
                      "The update could not be installed. You can download it manually from {0}".format(RELEASES_URL),
                      det_msg=str(e), show=True)
         return False
-    info_dialog(parent, "Update installed",
-                "DeDRM {0} was installed. Please restart calibre to start using it.".format(
-                    version_string(info["version"])), show=True)
+    msg = "DeDRM {0} was installed. calibre must be restarted to start using it.".format(version_string(info["version"]))
+    try:
+        restart = question_dialog(parent, "Update installed", msg + "\n\nRestart calibre now?",
+                                  yes_text="&Restart calibre now", no_text="&Later")
+    except TypeError:   # older calibre without custom button text
+        restart = question_dialog(parent, "Update installed", msg + "\n\nRestart calibre now?")
+    if restart:
+        try:
+            from calibre.gui2.ui import get_gui
+            gui = get_gui()
+            if gui is None:
+                raise RuntimeError("calibre window not found")
+            gui.quit(restart=True)
+        except Exception:
+            traceback.print_exc()
+            info_dialog(parent, "Restart manually", "Please restart calibre manually.", show=True)
     return True
 
 
