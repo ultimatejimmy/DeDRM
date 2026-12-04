@@ -32,7 +32,7 @@ except Exception:
 REPO = "ultimatejimmy/DeDRM"
 API_URL = "https://api.github.com/repos/{0}/releases/latest".format(REPO)
 RELEASES_URL = "https://github.com/{0}/releases".format(REPO)
-CHECK_INTERVAL = 24 * 60 * 60   # seconds between automatic checks
+CHECK_INTERVAL = 15 * 60        # minimum seconds between automatic checks (don't hammer GitHub on rapid restarts)
 TIMEOUT = 20                    # seconds
 MAX_DOWNLOAD = 50 * 1024 * 1024
 ALLOWED_HOSTS = ("https://github.com/", "https://api.github.com/",
@@ -273,6 +273,11 @@ def interactive_update(parent, current_version, silent_if_current=False):
 _notifier = None   # keeps the Qt object alive
 
 
+def _log(msg):
+    # Shows up in calibre's debug output (calibre-debug -g, or "Restart in debug mode").
+    print("DeDRM updater: " + msg)
+
+
 def _make_notifier_class():
     try:
         from qt.core import QObject, pyqtSignal, pyqtSlot, QTimer
@@ -332,7 +337,9 @@ def _notify_gui(current_version, latest):
     global _notifier
     app = _wait_for_gui()
     if app is None:     # not the calibre GUI (command line, worker process, ...)
+        _log("no calibre window appeared, not notifying")
         return
+    _log("calibre window is up, showing notification")
     time.sleep(5)       # let the main window finish appearing
     _notifier = _make_notifier_class()(current_version)
     # Created in this thread; hand it to the GUI thread so its slot runs there.
@@ -342,7 +349,7 @@ def _notify_gui(current_version, latest):
 
 def background_check(current_version):
     """
-    Starts a daemon thread that checks at most once per CHECK_INTERVAL, stores the result,
+    Starts a daemon thread that checks (at most every CHECK_INTERVAL), stores the result,
     and - if a newer version than the one we already told the user about exists - shows a
     notification once the calibre window is up. Never raises and never blocks start-up.
     """
@@ -350,17 +357,25 @@ def background_check(current_version):
         try:
             cfg = _state()
             if not cfg["auto_check"]:
+                _log("automatic checks are disabled")
                 return
             if time.time() - cfg["last_check"] >= CHECK_INTERVAL:
                 info = check_for_update(current_version)
                 cfg["last_check"] = time.time()
                 cfg["latest"] = version_string(info["version"]) if info else ""
+                _log("checked GitHub, newer version: {0}".format(cfg["latest"] or "none"))
+            else:
+                _log("checked recently, using stored result ({0})".format(cfg["latest"] or "up to date"))
             latest = pending_update(current_version)
             if latest and cfg["notified"] != latest:
+                _log("waiting for the calibre window to show the notification for {0}".format(latest))
                 _notify_gui(current_version, latest)
+            elif latest:
+                _log("already notified about {0}".format(latest))
         except Exception:
             # Offline, rate limited, etc. Try again next start.
-            pass
+            _log("update check failed:")
+            traceback.print_exc()
 
     try:
         t = threading.Thread(target=run, name="DeDRM-update-check")

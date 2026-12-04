@@ -2,6 +2,11 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.5.3:
+
+- The update check now runs on every calibre start (at most every 15 minutes) instead of once a day. Previously a "no update" result was remembered for 24 hours, so a release published shortly after a check was missed.
+- The update check now logs what it is doing to calibre's debug output.
+
 ## Release 26.12.5.2:
 
 - After installing an update, the plugin now offers a "Restart calibre now" button.

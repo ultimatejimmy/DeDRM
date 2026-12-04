@@ -197,7 +197,7 @@ class ConfigWidget(QWidget):
         update_buttons.addWidget(self.update_button)
         update_buttons.addStretch(1)
 
-        self.chkAutoUpdate = QtGui.QCheckBox(_("Check for updates automatically (once a day, when calibre starts)"))
+        self.chkAutoUpdate = QtGui.QCheckBox(_("Check for updates automatically (when calibre starts)"))
         self.chkAutoUpdate.setChecked(updater.get_auto_check())
         update_layout.addWidget(self.chkAutoUpdate)
 

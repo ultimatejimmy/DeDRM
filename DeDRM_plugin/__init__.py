@@ -216,7 +216,7 @@ class DeDRM(FileTypePlugin):
             traceback.print_exc()
             raise
 
-        # Look for a newer release in the background (at most once a day, can be
+        # Look for a newer release in the background (at most every 15 minutes, can be
         # disabled in the plugin settings). Never blocks and never shows any UI.
         try:
             try:
