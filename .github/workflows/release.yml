@@ -1,0 +1,33 @@
+name: Release
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check tag matches plugin version
+        run: |
+          VERSION=$(python3 -c "import re;print(re.search(r\"__version__ = '([^']+)'\", open('DeDRM_plugin/__version.py').read()).group(1))")
+          if [ "v$VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match DeDRM_plugin/__version.py (v$VERSION)"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Package
+        run: python3 make_release.py "$VERSION"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DeDRM ${{ env.VERSION }}
+          files: DeDRM_tools_${{ env.VERSION }}.zip
+          generate_release_notes: true

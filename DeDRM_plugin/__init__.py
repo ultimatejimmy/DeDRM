@@ -216,6 +216,17 @@ class DeDRM(FileTypePlugin):
             traceback.print_exc()
             raise
 
+        # Look for a newer release in the background (at most once a day, can be
+        # disabled in the plugin settings). Never blocks and never shows any UI.
+        try:
+            try:
+                from . import updater
+            except Exception:
+                import updater
+            updater.background_check(PLUGIN_VERSION_TUPLE)
+        except Exception:
+            traceback.print_exc()
+
     def postProcessEPUB(self, path_to_ebook, path_to_original_ebook = None):
         # This is called after the DRM is removed (or if no DRM was present)
         # It does stuff like de-obfuscating fonts (by calling checkFonts) 

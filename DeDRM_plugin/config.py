@@ -33,6 +33,7 @@ from .utilities import uStrCmp
 
 import prefs
 import androidkindlekey
+import updater
 
 def checkForDeACSMkeys(): 
         try: 
@@ -177,7 +178,79 @@ class ConfigWidget(QWidget):
         self.chkRemoveWatermarks.setChecked(self.tempdedrmprefs["remove_watermarks"])
         button_layout.addWidget(self.chkRemoveWatermarks)
 
+        # --- Updates ---
+        update_box = QGroupBox(_('Updates:'), self)
+        layout.addWidget(update_box)
+        update_layout = QVBoxLayout()
+        update_box.setLayout(update_layout)
+
+        self.update_label = QLabel("{0} v{1}".format(PLUGIN_NAME, PLUGIN_VERSION), self)
+        self.update_label.setOpenExternalLinks(False)
+        self.update_label.linkActivated.connect(lambda url: open_url(QUrl(url)))
+        update_layout.addWidget(self.update_label)
+
+        update_buttons = QHBoxLayout()
+        update_layout.addLayout(update_buttons)
+        self.update_button = QtGui.QPushButton(_("Check for updates"), self)
+        self.update_button.setToolTip(_("Looks for a newer release on GitHub. Nothing is installed without asking you."))
+        self.update_button.clicked.connect(self.check_updates)
+        update_buttons.addWidget(self.update_button)
+        update_buttons.addStretch(1)
+
+        self.chkAutoUpdate = QtGui.QCheckBox(_("Check for updates automatically (once a day, when calibre starts)"))
+        self.chkAutoUpdate.setChecked(updater.get_auto_check())
+        update_layout.addWidget(self.chkAutoUpdate)
+
+        pending = updater.pending_update(self.plugin_version_tuple())
+        if pending:
+            self.update_label.setText(_("{0} v{1} - <b>version {2} is available.</b> Click \"Check for updates\" to install it.").format(PLUGIN_NAME, PLUGIN_VERSION, pending))
+
         self.resize(self.sizeHint())
+
+    def plugin_version_tuple(self):
+        return updater.parse_version(PLUGIN_VERSION)
+
+    def check_updates(self):
+        from PyQt5.Qt import QApplication
+        self.update_button.setEnabled(False)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            try:
+                info = updater.check_for_update(self.plugin_version_tuple())
+            finally:
+                QApplication.restoreOverrideCursor()
+        except Exception as e:
+            traceback.print_exc()
+            self.update_button.setEnabled(True)
+            return error_dialog(self, _("Update check failed"),
+                                _("Could not check for updates. Are you online?"),
+                                det_msg=str(e), show=True)
+
+        self.update_button.setEnabled(True)
+        if info is None:
+            return info_dialog(self, _("No update available"),
+                               _("You already have the latest version ({0}).").format(PLUGIN_VERSION), show=True)
+
+        msg = _("Version {0} is available (you have {1}).\n\nInstall it now? calibre must be restarted afterwards.").format(
+            updater.version_string(info["version"]), PLUGIN_VERSION)
+        if not question_dialog(self, _("Update available"), msg, det_msg=info["notes"]):
+            return
+
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            try:
+                path = updater.download_plugin(info)
+                updater.install_plugin(path)
+            finally:
+                QApplication.restoreOverrideCursor()
+        except Exception as e:
+            traceback.print_exc()
+            return error_dialog(self, _("Update failed"),
+                                _("The update could not be installed. You can download it manually from {0}").format(updater.RELEASES_URL),
+                                det_msg=str(e), show=True)
+        info_dialog(self, _("Update installed"),
+                    _("DeDRM {0} was installed. Please restart calibre to start using it.").format(
+                        updater.version_string(info["version"])), show=True)
 
     def kindle_serials(self):
         d = ManageKeysDialog(self,"EInk Kindle Serial Number",self.tempdedrmprefs['serials'], AddSerialDialog)
@@ -252,6 +325,7 @@ class ConfigWidget(QWidget):
         self.dedrmprefs.set('lcp_passphrases', self.tempdedrmprefs['lcp_passphrases'])
         self.dedrmprefs.set('adobe_pdf_passphrases', self.tempdedrmprefs['adobe_pdf_passphrases'])
         self.dedrmprefs.writeprefs()
+        updater.set_auto_check(self.chkAutoUpdate.isChecked())
 
     def load_resource(self, name):
         with ZipFile(self.plugin_path, 'r') as zf:

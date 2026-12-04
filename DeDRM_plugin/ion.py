@@ -33,10 +33,13 @@ __version__ = '3.0'
 
 try:
     from Cryptodome.Cipher import AES
-    from Cryptodome.Util.py3compat import bchr
 except ImportError:
     from Crypto.Cipher import AES
-    from Crypto.Util.py3compat import bchr
+
+# Crypto.Util.py3compat is not available in newer calibre releases (9.20+),
+# so don't depend on it. This is equivalent to its bchr() on Python 2 and 3.
+def bchr(value):
+    return struct.pack("B", value)
 
 try:
     # lzma library from calibre 4.6.0 or later
