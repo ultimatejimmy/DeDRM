@@ -2,6 +2,10 @@
 
 List of changes since the fork of Apprentice Harper's repository: 
 
+## Release 26.12.5:
+
+- Releases now also include `DeDRM_plugin.zip` as a separate download, which can be loaded into calibre directly without unzipping the bundle first. The updater uses it when available.
+
 ## Release 26.12.4 (2026-12-04):
 
 - The plugin now uses date-based versioning (`YY.M.D`). This release is 26.12.4.
